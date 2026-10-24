@@ -2,6 +2,10 @@
 """
 Google Drive から YouTube (限定公開) への自動動画転送スクリプト
 
+※ レコードの保存先:
+   - 現行: users/{uid}/records/{recordId} (サブコレクション、Webアプリが正として扱う)
+   - 旧式: users/{uid}/data/main の records 配列 (未移行ユーザー向けにフォールバック)
+
 1. Firestoreから全ユーザーの sync_status == "pending" の対戦ログレコードを検索
 2. created_at (または date) が古い順にソートし、最大5件を取得
 3. Google Driveから一時ダウンロード
@@ -14,11 +18,13 @@ Google Drive から YouTube (限定公開) への自動動画転送スクリプ�
 import os
 import sys
 import json
+import hashlib
 import tempfile
 import traceback
 from datetime import datetime
 
 # Google API
+from google.auth.exceptions import RefreshError
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaIoBaseDownload, MediaFileUpload
@@ -35,6 +41,14 @@ SCOPES = [
     'https://www.googleapis.com/auth/youtube',
     'https://www.googleapis.com/auth/drive'
 ]
+PENDING_STATUSES = ('pending', 'drive_pending')
+BATCH_CLIENT_ID = 'youtube-sync-batch'  # mainドキュメントの updatedBy に記録 (他端末の競合バナー表示用)
+QUOTA_REASONS = ('quotaExceeded', 'uploadLimitExceeded', 'dailyLimitExceeded',
+                 'rateLimitExceeded', 'userRateLimitExceeded')
+
+
+def now_ms():
+    return int(datetime.now().timestamp() * 1000)
 
 def init_google_apis():
     """OAuth 2.0 資格情報から Google Drive & YouTube API クライアントを初期化"""
@@ -78,79 +92,103 @@ def init_firestore():
     except Exception as e:
         raise RuntimeError(f"Firebase Admin SDK 初期化失敗: {e}")
 
+def _is_pending(rec):
+    return isinstance(rec, dict) and rec.get('sync_status') in PENDING_STATUSES and rec.get('drive_file_id')
+
+def _sort_key(rec):
+    """ソート用キー: created_at → drive_uploaded_at → id (ミリ秒タイムスタンプ) → date の順で採用"""
+    for key in ('created_at', 'drive_uploaded_at', 'id'):
+        val = rec.get(key)
+        if val:
+            try:
+                return int(val)
+            except (TypeError, ValueError):
+                pass
+    try:
+        return int(datetime.fromisoformat(rec.get('date', '')).timestamp() * 1000)
+    except Exception:
+        return 0
+
+def _uid_of_record_doc(doc):
+    """users/{uid}/records/{id} 形式であれば uid を返す。それ以外は None"""
+    try:
+        user_ref = doc.reference.parent.parent
+        if user_ref is not None and user_ref.parent.id == 'users':
+            return user_ref.id
+    except Exception:
+        pass
+    return None
+
 def fetch_pending_records(db):
     """
-    Firestore 全ユーザーの records から sync_status == 'pending' のレコードを抽出し、
-    作成日時の昇順 (FIFO: 古い順) でソートして返す
+    全ユーザーのレコードから sync_status が pending/drive_pending のものを抽出し、
+    古い順 (FIFO) でソートして返す。
+    サブコレクション (現行) を正とし、旧 main 配列にしか無いレコードも拾う。
     """
-    pending_items = []
-    
-    # 1. collection_group('data') で全 data/main ドキュメントを走査
-    main_docs = []
+    found = {}  # (uid, record_id) -> item
+
+    # 1. 現行方式: users/{uid}/records/{id}
+    sub_total = 0
     try:
-        data_query = db.collection_group('data').stream()
-        for d in data_query:
-            if d.id == 'main':
-                main_docs.append(d)
-    except Exception as e:
-        print(f"⚠️ collection_group 取得警告: {e}")
-
-    # 2. 念のため users コレクションの list_documents() からも走査
-    if not main_docs:
-        try:
-            users_ref = db.collection('users')
-            for user_doc in users_ref.list_documents():
-                m_doc = user_doc.collection('data').document('main').get()
-                if m_doc.exists:
-                    main_docs.append(m_doc)
-        except Exception as e:
-            print(f"⚠️ list_documents 取得警告: {e}")
-
-    print(f"  🔍 対象 Firestore ドキュメント数: {len(main_docs)}")
-
-    for main_doc in main_docs:
-        try:
-            # users/{uid}/data/main -> uid を取得
-            uid = main_doc.reference.parent.parent.id
-        except Exception:
-            uid = 'unknown'
-
-        data = main_doc.to_dict() or {}
-        records = data.get('records', [])
-        if not isinstance(records, list):
-            continue
-
-        for idx, rec in enumerate(records):
-            if not isinstance(rec, dict):
+        for doc in db.collection_group('records').stream():
+            uid = _uid_of_record_doc(doc)
+            if not uid:
                 continue
-            
-            # sync_status が pending または drive_pending かつ drive_file_id が存在するもの
-            if rec.get('sync_status') in ['pending', 'drive_pending'] and rec.get('drive_file_id'):
-                # ソート用キーの決定: created_at (数値/文字列) または date
-                created_at = rec.get('created_at')
-                if not created_at:
-                    date_val = rec.get('date', '')
-                    try:
-                        created_at = int(datetime.fromisoformat(date_val).timestamp() * 1000)
-                    except Exception:
-                        created_at = 0
-                else:
-                    try:
-                        created_at = int(created_at)
-                    except ValueError:
-                        created_at = 0
+            sub_total += 1
+            rec = doc.to_dict() or {}
+            if not _is_pending(rec):
+                continue
+            record_id = rec.get('id', doc.id)
+            found[(uid, str(record_id))] = {
+                'uid': uid,
+                'record_id': record_id,
+                'record': rec,
+                'sub_doc_ref': doc.reference,
+                'created_at': _sort_key(rec),
+            }
+    except Exception as e:
+        print(f"⚠️ サブコレクション (records) 取得警告: {e}")
+    print(f"  🔍 サブコレクションのレコード数: {sub_total}")
 
-                pending_items.append({
+    # 2. 旧方式: users/{uid}/data/main の records 配列 (未移行ユーザー向け)
+    legacy_total = 0
+    try:
+        for d in db.collection_group('data').stream():
+            if d.id != 'main':
+                continue
+            try:
+                uid = d.reference.parent.parent.id
+            except Exception:
+                continue
+            records = (d.to_dict() or {}).get('records')
+            if not isinstance(records, list):
+                continue
+            for rec in records:
+                legacy_total += 1
+                if not _is_pending(rec):
+                    continue
+                key = (uid, str(rec.get('id')))
+                if key in found:
+                    continue  # サブコレクション側を優先
+                found[key] = {
                     'uid': uid,
-                    'record_index': idx,
                     'record_id': rec.get('id'),
                     'record': rec,
-                    'created_at': created_at
-                })
+                    'sub_doc_ref': None,
+                    'created_at': _sort_key(rec),
+                }
+    except Exception as e:
+        print(f"⚠️ mainドキュメント取得警告: {e}")
+    print(f"  🔍 旧形式 (main配列) のレコード数: {legacy_total}")
 
-    # 古い順 (昇順) でソート
-    pending_items.sort(key=lambda x: x['created_at'])
+    pending_items = sorted(found.values(), key=lambda x: x['created_at'])
     return pending_items
+
+def get_drive_file_meta(drive_service, file_id):
+    """Drive ファイルのメタデータ (名前・MIMEタイプ・サイズ) を取得。存在しない場合は HttpError(404)"""
+    return drive_service.files().get(
+        fileId=file_id, fields='id,name,mimeType,size,trashed', supportsAllDrives=True
+    ).execute()
 
 def download_drive_file(drive_service, file_id, dest_path):
     """Google Drive から一時ファイルへダウンロード"""
@@ -207,11 +245,11 @@ def create_video_metadata(rec):
         }
     }
 
-def upload_to_youtube(youtube_service, file_path, metadata):
+def upload_to_youtube(youtube_service, file_path, metadata, mimetype='video/mp4'):
     """YouTube Data API v3 で動画をアップロード (限定公開)"""
-    print("  📤 YouTube へアップロード中 (限定公開)...")
+    print(f"  📤 YouTube へアップロード中 (限定公開, {mimetype})...")
     body = metadata
-    media = MediaFileUpload(file_path, mimetype='video/mp4', chunksize=1024 * 1024 * 5, resumable=True)
+    media = MediaFileUpload(file_path, mimetype=mimetype, chunksize=1024 * 1024 * 5, resumable=True)
 
     request = youtube_service.videos().insert(
         part="snippet,status",
@@ -238,75 +276,123 @@ def delete_drive_file(drive_service, file_id):
     except Exception as e:
         print(f"  ⚠️ Google Drive のファイル削除に失敗しました (手動削除推奨): {e}")
 
-def update_firestore_record(db, uid, record_id, youtube_video_id):
-    """Firestore の該当レコードを更新 (main ドキュメントと subcollection 両方)"""
-    main_doc_ref = db.collection('users').document(uid).collection('data').document('main')
-    main_doc = main_doc_ref.get()
-    updated_main = False
-    
-    if main_doc.exists:
-        data = main_doc.to_dict()
-        records = data.get('records', [])
-        for rec in records:
-            if isinstance(rec, dict) and rec.get('id') == record_id:
-                rec['video_url'] = f"https://youtu.be/{youtube_video_id}"
-                rec['youtube_video_id'] = youtube_video_id
-                rec['sync_status'] = 'uploaded'
-                rec['synced_at'] = int(datetime.now().timestamp() * 1000)
-                updated_main = True
+def _update_share_data(db, uid, main_data, record_id, share_fields):
+    """共有用 shares_data/{hash} の該当レコードにも反映 (共有が有効な場合のみ)"""
+    share_passcode = main_data.get('sharePasscode', '')
+    if not (main_data.get('shareEnabled') and share_passcode):
+        return
+    try:
+        hash_str = hashlib.sha256(f"{uid}:{share_passcode}".encode('utf-8')).hexdigest()
+        share_ref = db.collection('shares_data').document(hash_str)
+        share_doc = share_ref.get()
+        if not share_doc.exists:
+            return
+        share_records = (share_doc.to_dict() or {}).get('records', [])
+        updated = False
+        for sr in share_records:
+            if isinstance(sr, dict) and str(sr.get('id')) == str(record_id):
+                sr.update(share_fields)
+                updated = True
                 break
+        if updated:
+            share_ref.update({'records': share_records, 'updatedAt': firestore.SERVER_TIMESTAMP})
+            print(f"  ✅ Firestore shares_data レコード更新完了 (Record ID: {record_id})")
+    except Exception as e:
+        print(f"  ⚠️ shares_data 更新エラー: {e}")
 
-        if updated_main:
-            main_doc_ref.update({
-                'records': records,
-                'updatedAt': firestore.SERVER_TIMESTAMP
-            })
-            print(f"  ✅ Firestore mainドキュメント レコード更新完了 (Record ID: {record_id})")
+def update_firestore_record(db, uid, record_id, fields, sub_doc_ref=None, share_fields=None):
+    """
+    Firestore の該当レコードを更新する。
+    - サブコレクション users/{uid}/records/{id} (現行・Webアプリが正として扱う)
+    - 旧 main ドキュメントの records 配列 (残っている場合のみ)
+    - mainドキュメントの updatedAt/updatedBy を更新し、開いている端末に「最新データあり」を通知
+    - shares_data (共有有効時)
+    """
+    updated_any = False
 
-            # --- 共有データの更新 ---
-            share_enabled = data.get('shareEnabled', False)
-            share_passcode = data.get('sharePasscode', '')
-            if share_enabled and share_passcode:
-                try:
-                    import hashlib
-                    hash_str = hashlib.sha256(f"{uid}:{share_passcode}".encode('utf-8')).hexdigest()
-                    share_ref = db.collection('shares_data').document(hash_str)
-                    share_doc = share_ref.get()
-                    if share_doc.exists:
-                        share_data = share_doc.to_dict()
-                        share_records = share_data.get('records', [])
-                        updated_share = False
-                        for sr in share_records:
-                            if isinstance(sr, dict) and str(sr.get('id')) == str(record_id):
-                                sr['video_url'] = f"https://youtu.be/{youtube_video_id}"
-                                sr['youtube_video_id'] = youtube_video_id
-                                updated_share = True
-                                break
-                        if updated_share:
-                            share_ref.update({'records': share_records, 'updatedAt': firestore.SERVER_TIMESTAMP})
-                            print(f"  ✅ Firestore shares_data レコード更新完了 (Record ID: {record_id})")
-                except Exception as e:
-                    print(f"  ⚠️ shares_data 更新エラー: {e}")
-            # ---------------------------
-
-
-    # Webアプリは subcollection を優先マージするため、そちらも更新する
-    sub_doc_ref = db.collection('users').document(uid).collection('records').document(str(record_id))
+    # 1. サブコレクション
+    if sub_doc_ref is None:
+        sub_doc_ref = db.collection('users').document(uid).collection('records').document(str(record_id))
     try:
         if sub_doc_ref.get().exists:
-            sub_doc_ref.update({
-                'video_url': f"https://youtu.be/{youtube_video_id}",
-                'youtube_video_id': youtube_video_id,
-                'sync_status': 'uploaded',
-                'synced_at': int(datetime.now().timestamp() * 1000),
-                'updatedAt': firestore.SERVER_TIMESTAMP
-            })
-            print(f"  ✅ Firestore subcollection レコード更新完了 (Record ID: {record_id})")
+            sub_doc_ref.update(fields)
+            updated_any = True
+            print(f"  ✅ Firestore サブコレクション レコード更新完了 (Record ID: {record_id})")
     except Exception as e:
-        print(f"  ⚠️ subcollection 更新エラー: {e}")
+        print(f"  ⚠️ サブコレクション更新エラー: {e}")
 
-    if not updated_main:
-        print(f"  ⚠️ mainドキュメントにレコード ID {record_id} が見つかりませんでした")
+    # 2. 旧 main 配列 + 競合通知 + 共有データ
+    main_doc_ref = db.collection('users').document(uid).collection('data').document('main')
+    main_doc = main_doc_ref.get()
+    main_data = (main_doc.to_dict() or {}) if main_doc.exists else {}
+
+    main_update = {
+        'updatedAt': firestore.SERVER_TIMESTAMP,
+        'updatedBy': BATCH_CLIENT_ID,
+    }
+    records = main_data.get('records')
+    if isinstance(records, list):
+        for rec in records:
+            if isinstance(rec, dict) and str(rec.get('id')) == str(record_id):
+                rec.update(fields)
+                main_update['records'] = records
+                updated_any = True
+                print(f"  ✅ Firestore mainドキュメント(旧形式) レコード更新完了 (Record ID: {record_id})")
+                break
+    try:
+        main_doc_ref.set(main_update, merge=True)
+    except Exception as e:
+        print(f"  ⚠️ mainドキュメント更新エラー: {e}")
+
+    if share_fields:
+        _update_share_data(db, uid, main_data, record_id, share_fields)
+
+    if not updated_any:
+        print(f"  ⚠️ レコード ID {record_id} が Firestore 上に見つかりませんでした")
+    return updated_any
+
+def mark_uploaded(db, item, youtube_video_id):
+    url = f"https://youtu.be/{youtube_video_id}"
+    fields = {
+        'video_url': url,
+        'youtube_video_id': youtube_video_id,
+        'sync_status': 'uploaded',
+        'synced_at': now_ms(),
+        'sync_error': firestore.DELETE_FIELD,
+    }
+    return update_firestore_record(
+        db, item['uid'], item['record_id'], fields, item.get('sub_doc_ref'),
+        share_fields={'video_url': url, 'youtube_video_id': youtube_video_id}
+    )
+
+def mark_error(db, item, message):
+    """恒久的なエラー (Driveファイル消失など)。pending から外して無限リトライを防ぐ"""
+    fields = {
+        'sync_status': 'error',
+        'sync_error': str(message)[:500],
+        'synced_at': now_ms(),
+    }
+    try:
+        update_firestore_record(db, item['uid'], item['record_id'], fields, item.get('sub_doc_ref'))
+    except Exception as e:
+        print(f"  ⚠️ エラーステータス書き込み失敗: {e}")
+
+def _http_error_info(err):
+    """HttpError から (status, reasons, 本文) を取り出す"""
+    status = getattr(getattr(err, 'resp', None), 'status', None)
+    content = ''
+    try:
+        content = err.content.decode('utf-8', errors='ignore')
+    except Exception:
+        content = str(err)
+    reasons = []
+    try:
+        for d in (json.loads(content).get('error', {}).get('errors') or []):
+            if d.get('reason'):
+                reasons.append(d['reason'])
+    except Exception:
+        pass
+    return status, reasons, content
 
 def main():
     print("=" * 60)
@@ -336,6 +422,8 @@ def main():
     print()
 
     success_count = 0
+    failure_count = 0
+    fatal = False
 
     for i, item in enumerate(targets, 1):
         uid = item['uid']
@@ -346,22 +434,34 @@ def main():
         print(f"[{i}/{len(targets)}] レコード処理中 (ID: {record_id}, User: {uid})")
 
         temp_video_path = None
+        stage = 'drive'  # どの段階で失敗したか (drive / youtube / firestore)
         try:
+            # Drive 上のファイル存在確認 + MIMEタイプ取得
+            meta = get_drive_file_meta(drive_service, drive_file_id)
+            if meta.get('trashed'):
+                raise FileNotFoundError(f"Drive ファイルがゴミ箱にあります: {meta.get('name')}")
+            mimetype = meta.get('mimeType') or 'video/mp4'
+            if not mimetype.startswith('video/'):
+                mimetype = 'video/mp4'
+            ext = os.path.splitext(meta.get('name') or '')[1] or '.mp4'
+            print(f"  📄 Drive ファイル: {meta.get('name')} ({mimetype}, {meta.get('size', '?')} bytes)")
+
             # 一時ファイル作成
-            with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as temp_file:
+            with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as temp_file:
                 temp_video_path = temp_file.name
 
             # Google Drive からダウンロード
             download_drive_file(drive_service, drive_file_id, temp_video_path)
 
-            # YouTube メタデータ作成
+            # YouTube メタデータ作成 & アップロード
+            stage = 'youtube'
             metadata = create_video_metadata(rec)
+            youtube_video_id = upload_to_youtube(youtube_service, temp_video_path, metadata, mimetype)
 
-            # YouTube アップロード
-            youtube_video_id = upload_to_youtube(youtube_service, temp_video_path, metadata)
-
-            # Firestore 更新
-            update_firestore_record(db, uid, record_id, youtube_video_id)
+            # Firestore 更新 (失敗時は Drive を消さない＝データを失わない)
+            stage = 'firestore'
+            if not mark_uploaded(db, item, youtube_video_id):
+                raise RuntimeError(f"Firestore 更新に失敗したため Drive ファイルは削除しません (YouTube: {youtube_video_id})")
 
             # Google Drive 元動画削除
             delete_drive_file(drive_service, drive_file_id)
@@ -370,28 +470,40 @@ def main():
             print(f"  ✨ 転送パイプライン完了: https://youtu.be/{youtube_video_id}")
             print()
 
+        except RefreshError as e:
+            # リフレッシュトークン失効など。全件失敗するので即中断してジョブを失敗させる
+            print(f"❌ OAuth 認証エラー (GCP_REFRESH_TOKEN が失効/取り消しの可能性): {e}")
+            fatal = True
+            break
         except HttpError as err:
-            err_content = err.content.decode('utf-8', errors='ignore') if hasattr(err, 'content') else str(err)
-            print(f"❌ Google API エラー: {err_content}")
-            # クォータ上限エラー判定
-            if "quotaExceeded" in err_content or "uploadLimitExceeded" in err_content or err.resp.status in (403, 429):
-                print("🛑 YouTube API のクォータ上限に達しました。バッチを安全に中断し、残りは明日実行します。")
+            status, reasons, content = _http_error_info(err)
+            print(f"❌ Google API エラー [{stage}] status={status} reasons={reasons}")
+            print(f"   {content[:1000]}")
+            failure_count += 1
+            if status == 429 or any(r in QUOTA_REASONS for r in reasons):
+                print("🛑 API のクォータ上限に達しました。バッチを安全に中断し、残りは次回実行します。")
                 break
+            if status == 401:
+                print("🛑 認証エラーのため中断します。GCP_REFRESH_TOKEN 等を確認してください。")
+                fatal = True
+                break
+            if stage == 'drive' and status == 404:
+                print("⚠️ Drive 上にファイルが見つかりません。エラーステータスにして次回以降の対象から外します。")
+                mark_error(db, item, f"Drive file not found ({drive_file_id})")
+            elif status is not None and status >= 500:
+                print("⚠️ 一時的なサーバーエラーです。pending のまま次回再試行します。")
             else:
-                print(f"⚠️ この動画の転送をスキップし、エラーステータスにします。")
-                # Firestoreをエラー状態に更新し、永久ループを回避する
-                try:
-                    update_firestore_record(db, uid, record_id, "ERROR_DRIVE_MISSING")
-                    # 上記関数で `youtube_video_id` に "ERROR_DRIVE_MISSING" が入り、
-                    # 状態が `uploaded` になるため次回のpending判定から外れます。
-                    # より厳密には、関数側を修正して `sync_status = 'error'` にすべきですが
-                    # エラー回避のため簡易的にIDをエラー文字列にして回避します。
-                except Exception:
-                    pass
+                print("⚠️ この動画の転送をスキップし、エラーステータスにします。")
+                mark_error(db, item, f"[{stage}] HTTP {status} {reasons}")
+        except FileNotFoundError as e:
+            print(f"❌ {e}")
+            failure_count += 1
+            mark_error(db, item, str(e))
         except Exception as e:
-            print(f"❌ 予期せぬエラー: {e}")
+            print(f"❌ 予期せぬエラー [{stage}]: {e}")
             traceback.print_exc()
-            print(f"⚠️ この動画の転送をスキップして次へ進みます。")
+            failure_count += 1
+            print("⚠️ この動画の転送をスキップして次へ進みます (pending のまま次回再試行)。")
         finally:
             # 一時ファイル削除
             if temp_video_path and os.path.exists(temp_video_path):
@@ -401,8 +513,12 @@ def main():
                     pass
 
     print("=" * 60)
-    print(f"🏁 バッチ処理完了: 成功 {success_count} / 対象 {len(targets)} 件")
+    print(f"🏁 バッチ処理完了: 成功 {success_count} / 失敗 {failure_count} / 対象 {len(targets)} 件")
     print("=" * 60)
+
+    # 全件失敗・認証エラー時はジョブを失敗扱いにして GitHub Actions 上で気付けるようにする
+    if fatal or (success_count == 0 and failure_count > 0):
+        sys.exit(1)
 
 if __name__ == '__main__':
     main()
