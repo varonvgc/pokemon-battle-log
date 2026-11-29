@@ -1,0 +1,39 @@
+name: Sync Pokemon Showdown Data
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-pokemon-data
+  cancel-in-progress: false
+
+jobs:
+  sync-data:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Run Pokemon Showdown Data Sync
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\sync_data.ps1
+
+      - name: Commit and Push Updated Data
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/ assets/
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "chore(data): sync Pokemon Showdown master data"
+            git push origin HEAD:main
+            Write-Host "Updated data committed and pushed."
+          } else {
+            Write-Host "No changes detected in data/ or assets/."
+          }
