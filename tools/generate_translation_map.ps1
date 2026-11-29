@@ -3,7 +3,7 @@
 
 $rootDir = Split-Path $PSScriptRoot -Parent
 $dataDir = Join-Path $rootDir "data"
-$scriptsDir = Join-Path $rootDir "scripts"
+$scriptsDir = Join-Path $rootDir "tools"
 
 Write-Host "=== Generating Comprehensive Pokepaste Translation Map ===" -ForegroundColor Cyan
 

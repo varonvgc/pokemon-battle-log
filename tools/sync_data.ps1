@@ -11,7 +11,7 @@ if (Test-Path (Join-Path $rootDir "scripts")) {
 
 $dataDir = Join-Path $rootDir "data"
 $assetsDir = Join-Path $rootDir "assets"
-$scriptsDir = Join-Path $rootDir "scripts"
+$scriptsDir = Join-Path $rootDir "tools"
 
 if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir | Out-Null }
 if (-not (Test-Path $assetsDir)) { New-Item -ItemType Directory -Path $assetsDir | Out-Null }
