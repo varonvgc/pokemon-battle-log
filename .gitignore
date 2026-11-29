@@ -1,2 +1,17 @@
-﻿test/video/
+﻿# テスト動画・一時作業フォルダ
+test/video/
 scratch/
+
+# 一時・デバッグ用ファイル
+temp_*.js
+check.js
+*.log
+
+# 環境変数・ローカル設定
+.env
+.env.local
+
+# OS / エディタ生成ファイル
+.DS_Store
+Thumbs.db
+desktop.ini
