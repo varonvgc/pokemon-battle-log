@@ -8394,7 +8394,7 @@
         "ability1":  "あついしぼう",
         "ability2":  "マイペース",
         "ability_hidden":  "くいしんぼう",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  326
     },
     {
@@ -8470,7 +8470,7 @@
         "ability1":  "ふゆう",
         "ability2":  "",
         "ability_hidden":  "",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  330
     },
     {
@@ -8584,7 +8584,7 @@
         "ability1":  "めんえき",
         "ability2":  "",
         "ability_hidden":  "どくぼうそう",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  335
     },
     {
@@ -8603,7 +8603,7 @@
         "ability1":  "だっぴ",
         "ability2":  "",
         "ability_hidden":  "すりぬけ",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  336
     },
     {
@@ -8964,7 +8964,7 @@
         "ability1":  "へんしょく",
         "ability2":  "",
         "ability_hidden":  "へんげんじざい",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  352
     },
     {
@@ -9572,7 +9572,7 @@
         "ability1":  "クリアボディ",
         "ability2":  "",
         "ability_hidden":  "がんじょう",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  377
     },
     {
@@ -9591,7 +9591,7 @@
         "ability1":  "クリアボディ",
         "ability2":  "",
         "ability_hidden":  "アイスボディ",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  378
     },
     {
@@ -9610,7 +9610,7 @@
         "ability1":  "クリアボディ",
         "ability2":  "",
         "ability_hidden":  "ライトメタル",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  379
     },
     {
@@ -9629,7 +9629,7 @@
         "ability1":  "ふゆう",
         "ability2":  "",
         "ability_hidden":  "",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  380
     },
     {
@@ -9648,7 +9648,7 @@
         "ability1":  "ふゆう",
         "ability2":  "",
         "ability_hidden":  "",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  1358
     },
     {
@@ -9667,7 +9667,7 @@
         "ability1":  "ふゆう",
         "ability2":  "",
         "ability_hidden":  "",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  381
     },
     {
@@ -9686,7 +9686,7 @@
         "ability1":  "ふゆう",
         "ability2":  "",
         "ability_hidden":  "",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  1359
     },
     {
@@ -11757,7 +11757,7 @@
         "ability1":  "てきおうりょく",
         "ability2":  "ダウンロード",
         "ability_hidden":  "アナライズ",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  474
     },
     {
@@ -12137,7 +12137,7 @@
         "ability1":  "もらいび",
         "ability2":  "",
         "ability_hidden":  "ほのおのからだ",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  485
     },
     {
@@ -12153,10 +12153,10 @@
         "spatk":  "175",
         "spdef":  "141",
         "spd":  "67",
-        "ability1":  "もらいび",
+        "ability1":  "みずがため",
         "ability2":  "",
-        "ability_hidden":  "ほのおのからだ",
-        "confirmed":  false,
+        "ability_hidden":  "",
+        "confirmed":  true,
         "iconIndex":  1437
     },
     {
@@ -12175,7 +12175,7 @@
         "ability1":  "スロースタート",
         "ability2":  "",
         "ability_hidden":  "",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  486
     },
     {
@@ -15367,7 +15367,7 @@
         "ability1":  "ふゆう",
         "ability2":  "",
         "ability_hidden":  "",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  615
     },
     {
@@ -15861,7 +15861,7 @@
         "ability1":  "せいぎのこころ",
         "ability2":  "",
         "ability_hidden":  "",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  638
     },
     {
@@ -15880,7 +15880,7 @@
         "ability1":  "せいぎのこころ",
         "ability2":  "",
         "ability_hidden":  "",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  639
     },
     {
@@ -15899,7 +15899,7 @@
         "ability1":  "せいぎのこころ",
         "ability2":  "",
         "ability_hidden":  "",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  640
     },
     {
@@ -16507,7 +16507,7 @@
         "ability1":  "きずなへんげ",
         "ability2":  "",
         "ability_hidden":  "",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  658
     },
     {
@@ -23119,7 +23119,7 @@
         "ability1":  "トランジスタ",
         "ability2":  "",
         "ability_hidden":  "",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  894
     },
     {
@@ -23138,7 +23138,7 @@
         "ability1":  "りゅうのあぎと",
         "ability2":  "",
         "ability_hidden":  "",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  895
     },
     {
@@ -24278,7 +24278,7 @@
         "ability1":  "かるわざ",
         "ability2":  "どくしゅ",
         "ability_hidden":  "いたずらごころ",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  945
     },
     {
@@ -24867,7 +24867,7 @@
         "ability1":  "きもったま",
         "ability2":  "ちどりあし",
         "ability_hidden":  "きょうえん",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  973
     },
     {
@@ -24943,7 +24943,7 @@
         "ability1":  "てんねん",
         "ability2":  "どんかん",
         "ability_hidden":  "みずのベール",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  977
     },
     {
@@ -24962,7 +24962,7 @@
         "ability1":  "しれいとう",
         "ability2":  "",
         "ability_hidden":  "よびみず",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  978
     },
     {
@@ -24981,7 +24981,7 @@
         "ability1":  "しれいとう",
         "ability2":  "",
         "ability_hidden":  "よびみず",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  1263
     },
     {
@@ -25000,7 +25000,7 @@
         "ability1":  "しれいとう",
         "ability2":  "",
         "ability_hidden":  "よびみず",
-        "confirmed":  false,
+        "confirmed":  true,
         "iconIndex":  1264
     },
     {
@@ -25016,10 +25016,10 @@
         "spatk":  "135",
         "spdef":  "125",
         "spd":  "92",
-        "ability1":  "しれいとう",
+        "ability1":  "Special Order",
         "ability2":  "",
-        "ability_hidden":  "よびみず",
-        "confirmed":  false,
+        "ability_hidden":  "",
+        "confirmed":  true,
         "iconIndex":  1448
     },
     {
@@ -25035,10 +25035,10 @@
         "spatk":  "135",
         "spdef":  "125",
         "spd":  "92",
-        "ability1":  "しれいとう",
+        "ability1":  "Special Order",
         "ability2":  "",
-        "ability_hidden":  "よびみず",
-        "confirmed":  false,
+        "ability_hidden":  "",
+        "confirmed":  true,
         "iconIndex":  1449
     },
     {
@@ -25054,10 +25054,10 @@
         "spatk":  "135",
         "spdef":  "125",
         "spd":  "92",
-        "ability1":  "しれいとう",
+        "ability1":  "Special Order",
         "ability2":  "",
-        "ability_hidden":  "よびみず",
-        "confirmed":  false,
+        "ability_hidden":  "",
+        "confirmed":  true,
         "iconIndex":  1450
     },
     {
