@@ -716,21 +716,18 @@ Write-Host "Saved data/mega_stones.json ($($megaMap.Count) mapped)" -ForegroundC
 
 # 14. Automatic Clean Roster & Image Recognition Feature Dictionaries Update
 Write-Host "`n--- Updating Image Recognition Feature Dictionaries ---" -ForegroundColor Cyan
-try {
-    $rosterScript = Join-Path $scriptsDir "build_clean_roster.ps1"
-    if (Test-Path $rosterScript) {
-        & $rosterScript
+foreach ($dictScriptName in @("build_clean_roster.ps1", "gen_geo_phog_features.ps1", "gen_switch_features.ps1")) {
+    $dictScriptPath = Join-Path $scriptsDir $dictScriptName
+    if (Test-Path $dictScriptPath) {
+        try {
+            & $dictScriptPath
+        } catch {
+            Write-Error "Failed to execute ${dictScriptName}: $($_.Exception.Message)"
+            exit 1
+        }
+    } else {
+        Write-Warning "$dictScriptName not found in $scriptsDir"
     }
-    $phogScript = Join-Path $scriptsDir "gen_geo_phog_features.ps1"
-    if (Test-Path $phogScript) {
-        & $phogScript
-    }
-    $switchScript = Join-Path $scriptsDir "gen_switch_features.ps1"
-    if (Test-Path $switchScript) {
-        & $switchScript
-    }
-} catch {
-    Write-Warning "Could not update recognition features: $($_.Exception.Message)"
 }
 
 # 15. Reset Firebase Master Data to force clients to clear overrides

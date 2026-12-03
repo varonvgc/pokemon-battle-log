@@ -33,14 +33,15 @@ class PokemonRecognitionEngine {
   async loadDictionaries() {
     if (this.isLoaded) return true;
     const base = this._getBasePath();
+    const cb = `?v=${Date.now()}`;
     try {
       const [rosterRes, geoRes, typeAfterRes, typeBeforeRes, badgeRes, switchRes] = await Promise.all([
-        fetch(`${base}assets/clean_roster.json`),
-        fetch(`${base}assets/pokemon_geo_phog_features.json`),
-        fetch(`${base}assets/type_features.json`),
-        fetch(`${base}assets/type_features_before.json`),
-        fetch(`${base}assets/badge_features.json`),
-        fetch(`${base}assets/pokemon_switch_features.json`)
+        fetch(`${base}assets/clean_roster.json${cb}`),
+        fetch(`${base}assets/pokemon_geo_phog_features.json${cb}`),
+        fetch(`${base}assets/type_features.json${cb}`),
+        fetch(`${base}assets/type_features_before.json${cb}`),
+        fetch(`${base}assets/badge_features.json${cb}`),
+        fetch(`${base}assets/pokemon_switch_features.json${cb}`)
       ]);
 
       this.roster = await rosterRes.json();

@@ -1,4 +1,4 @@
-﻿﻿# Build Clean Roster from pokemon.json (Confirmed Only) with Strict Mega Exclusion
+﻿# Build Clean Roster from pokemon.json (Confirmed Only) with Strict Mega Exclusion
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
 
 $rootDir = Split-Path $PSScriptRoot -Parent
@@ -108,7 +108,7 @@ foreach ($p in $pkmData) {
     $isMega = $megaDisplayNames.Contains($disp) -or 
               ($p.form -and ($p.form -like "*メガ*" -or $p.form -like "*Mega*")) -or 
               ($p.display -and ($p.display -like "*(メガ*" -or $p.display -like "*-Mega*"))
-    if ($isMega) { continue }
+    if ($isMega -or $p.form -eq "Bond") { continue }
 
     if ($seenNames.Contains($disp)) { continue }
     $seenNames.Add($disp) | Out-Null

@@ -1020,6 +1020,26 @@
         "file":  "torkoal.png"
     },
     {
+        "id":  "326_ブーピッグ_grumpig.png",
+        "originalId":  "326_ブーピッグ",
+        "no":  "326",
+        "name":  "ブーピッグ",
+        "display":  "ブーピッグ",
+        "t1":  "psychic",
+        "t2":  "none",
+        "file":  "grumpig.png"
+    },
+    {
+        "id":  "330_フライゴン_flygon.png",
+        "originalId":  "330_フライゴン",
+        "no":  "330",
+        "name":  "フライゴン",
+        "display":  "フライゴン",
+        "t1":  "ground",
+        "t2":  "dragon",
+        "file":  "flygon.png"
+    },
+    {
         "id":  "334_チルタリス_altaria.png",
         "originalId":  "334_チルタリス",
         "no":  "334",
@@ -1028,6 +1048,26 @@
         "t1":  "dragon",
         "t2":  "flying",
         "file":  "altaria.png"
+    },
+    {
+        "id":  "335_ザングース_zangoose.png",
+        "originalId":  "335_ザングース",
+        "no":  "335",
+        "name":  "ザングース",
+        "display":  "ザングース",
+        "t1":  "normal",
+        "t2":  "none",
+        "file":  "zangoose.png"
+    },
+    {
+        "id":  "336_ハブネーク_seviper.png",
+        "originalId":  "336_ハブネーク",
+        "no":  "336",
+        "name":  "ハブネーク",
+        "display":  "ハブネーク",
+        "t1":  "poison",
+        "t2":  "none",
+        "file":  "seviper.png"
     },
     {
         "id":  "350_ミロカロス_milotic.png",
@@ -1078,6 +1118,16 @@
         "t1":  "ice",
         "t2":  "none",
         "file":  "castform.png"
+    },
+    {
+        "id":  "352_カクレオン_kecleon.png",
+        "originalId":  "352_カクレオン",
+        "no":  "352",
+        "name":  "カクレオン",
+        "display":  "カクレオン",
+        "t1":  "normal",
+        "t2":  "none",
+        "file":  "kecleon.png"
     },
     {
         "id":  "354_ジュペッタ_banette.png",
@@ -1138,6 +1188,56 @@
         "t1":  "steel",
         "t2":  "psychic",
         "file":  "metagross.png"
+    },
+    {
+        "id":  "377_レジロック_regirock.png",
+        "originalId":  "377_レジロック",
+        "no":  "377",
+        "name":  "レジロック",
+        "display":  "レジロック",
+        "t1":  "rock",
+        "t2":  "none",
+        "file":  "regirock.png"
+    },
+    {
+        "id":  "378_レジアイス_regice.png",
+        "originalId":  "378_レジアイス",
+        "no":  "378",
+        "name":  "レジアイス",
+        "display":  "レジアイス",
+        "t1":  "ice",
+        "t2":  "none",
+        "file":  "regice.png"
+    },
+    {
+        "id":  "379_レジスチル_registeel.png",
+        "originalId":  "379_レジスチル",
+        "no":  "379",
+        "name":  "レジスチル",
+        "display":  "レジスチル",
+        "t1":  "steel",
+        "t2":  "none",
+        "file":  "registeel.png"
+    },
+    {
+        "id":  "380_ラティアス_latias.png",
+        "originalId":  "380_ラティアス",
+        "no":  "380",
+        "name":  "ラティアス",
+        "display":  "ラティアス",
+        "t1":  "dragon",
+        "t2":  "psychic",
+        "file":  "latias.png"
+    },
+    {
+        "id":  "381_ラティオス_latios.png",
+        "originalId":  "381_ラティオス",
+        "no":  "381",
+        "name":  "ラティオス",
+        "display":  "ラティオス",
+        "t1":  "dragon",
+        "t2":  "psychic",
+        "file":  "latios.png"
     },
     {
         "id":  "389_ドダイトス_torterra.png",
@@ -1358,6 +1458,16 @@
         "t1":  "ice",
         "t2":  "ground",
         "file":  "mamoswine.png"
+    },
+    {
+        "id":  "474_ポリゴンＺ_porygon-z.png",
+        "originalId":  "474_ポリゴンＺ",
+        "no":  "474",
+        "name":  "ポリゴンＺ",
+        "display":  "ポリゴンＺ",
+        "t1":  "normal",
+        "t2":  "none",
+        "file":  "porygon-z.png"
     },
     {
         "id":  "475_エルレイド_gallade.png",
@@ -1740,6 +1850,26 @@
         "file":  "mow-rotom.png"
     },
     {
+        "id":  "485_ヒードラン_heatran.png",
+        "originalId":  "485_ヒードラン",
+        "no":  "485",
+        "name":  "ヒードラン",
+        "display":  "ヒードラン",
+        "t1":  "fire",
+        "t2":  "steel",
+        "file":  "heatran.png"
+    },
+    {
+        "id":  "486_レジギガス_regigigas.png",
+        "originalId":  "486_レジギガス",
+        "no":  "486",
+        "name":  "レジギガス",
+        "display":  "レジギガス",
+        "t1":  "normal",
+        "t2":  "none",
+        "file":  "regigigas.png"
+    },
+    {
         "id":  "497_ジャローダ_serperior.png",
         "originalId":  "497_ジャローダ",
         "no":  "497",
@@ -2050,6 +2180,16 @@
         "file":  "beartic.png"
     },
     {
+        "id":  "615_フリージオ_cryogonal.png",
+        "originalId":  "615_フリージオ",
+        "no":  "615",
+        "name":  "フリージオ",
+        "display":  "フリージオ",
+        "t1":  "ice",
+        "t2":  "none",
+        "file":  "cryogonal.png"
+    },
+    {
         "id":  "618_マッギョ_stunfisk.png",
         "originalId":  "618_マッギョ",
         "no":  "618",
@@ -2098,6 +2238,36 @@
         "t1":  "bug",
         "t2":  "fire",
         "file":  "volcarona.png"
+    },
+    {
+        "id":  "638_コバルオン_cobalion.png",
+        "originalId":  "638_コバルオン",
+        "no":  "638",
+        "name":  "コバルオン",
+        "display":  "コバルオン",
+        "t1":  "steel",
+        "t2":  "fighting",
+        "file":  "cobalion.png"
+    },
+    {
+        "id":  "639_テラキオン_terrakion.png",
+        "originalId":  "639_テラキオン",
+        "no":  "639",
+        "name":  "テラキオン",
+        "display":  "テラキオン",
+        "t1":  "rock",
+        "t2":  "fighting",
+        "file":  "terrakion.png"
+    },
+    {
+        "id":  "640_ビリジオン_virizion.png",
+        "originalId":  "640_ビリジオン",
+        "no":  "640",
+        "name":  "ビリジオン",
+        "display":  "ビリジオン",
+        "t1":  "grass",
+        "t2":  "fighting",
+        "file":  "virizion.png"
     },
     {
         "id":  "652_ブリガロン_chesnaught.png",
@@ -3170,6 +3340,26 @@
         "file":  "dragapult.png"
     },
     {
+        "id":  "894_レジエレキ_regieleki.png",
+        "originalId":  "894_レジエレキ",
+        "no":  "894",
+        "name":  "レジエレキ",
+        "display":  "レジエレキ",
+        "t1":  "electric",
+        "t2":  "none",
+        "file":  "regieleki.png"
+    },
+    {
+        "id":  "895_レジドラゴ_regidrago.png",
+        "originalId":  "895_レジドラゴ",
+        "no":  "895",
+        "name":  "レジドラゴ",
+        "display":  "レジドラゴ",
+        "t1":  "dragon",
+        "t2":  "none",
+        "file":  "regidrago.png"
+    },
+    {
         "id":  "899_アヤシシ_wyrdeer.png",
         "originalId":  "899_アヤシシ",
         "no":  "899",
@@ -3530,6 +3720,16 @@
         "file":  "mabosstiff.png"
     },
     {
+        "id":  "945_タギングル_grafaiai.png",
+        "originalId":  "945_タギングル",
+        "no":  "945",
+        "name":  "タギングル",
+        "display":  "タギングル",
+        "t1":  "poison",
+        "t2":  "normal",
+        "file":  "grafaiai.png"
+    },
+    {
         "id":  "952_スコヴィラン_scovillain.png",
         "originalId":  "952_スコヴィラン",
         "no":  "952",
@@ -3628,6 +3828,116 @@
         "t1":  "ghost",
         "t2":  "none",
         "file":  "houndstone.png"
+    },
+    {
+        "id":  "973_カラミンゴ_flamigo.png",
+        "originalId":  "973_カラミンゴ",
+        "no":  "973",
+        "name":  "カラミンゴ",
+        "display":  "カラミンゴ",
+        "t1":  "flying",
+        "t2":  "fighting",
+        "file":  "flamigo.png"
+    },
+    {
+        "id":  "977_ヘイラッシャ_dondozo.png",
+        "originalId":  "977_ヘイラッシャ",
+        "no":  "977",
+        "name":  "ヘイラッシャ",
+        "display":  "ヘイラッシャ",
+        "t1":  "water",
+        "t2":  "none",
+        "file":  "dondozo.png"
+    },
+    {
+        "id":  "978_シャリタツ(そったすがた)_tatsugiri-curly.png",
+        "originalId":  "978_シャリタツ(そったすがた)",
+        "no":  "978",
+        "name":  "シャリタツ",
+        "display":  "シャリタツ(そったすがた)",
+        "t1":  "dragon",
+        "t2":  "water",
+        "file":  "tatsugiri-curly.png"
+    },
+    {
+        "id":  "978_シャリタツ(そったすがた)_tatsugiri-droopy.png",
+        "originalId":  "978_シャリタツ(そったすがた)",
+        "no":  "978",
+        "name":  "シャリタツ",
+        "display":  "シャリタツ(そったすがた)",
+        "t1":  "dragon",
+        "t2":  "water",
+        "file":  "tatsugiri-droopy.png"
+    },
+    {
+        "id":  "978_シャリタツ(そったすがた)_tatsugiri-stretchy.png",
+        "originalId":  "978_シャリタツ(そったすがた)",
+        "no":  "978",
+        "name":  "シャリタツ",
+        "display":  "シャリタツ(そったすがた)",
+        "t1":  "dragon",
+        "t2":  "water",
+        "file":  "tatsugiri-stretchy.png"
+    },
+    {
+        "id":  "978_シャリタツ(たれたすがた)_tatsugiri-curly.png",
+        "originalId":  "978_シャリタツ(たれたすがた)",
+        "no":  "978",
+        "name":  "シャリタツ",
+        "display":  "シャリタツ(たれたすがた)",
+        "t1":  "dragon",
+        "t2":  "water",
+        "file":  "tatsugiri-curly.png"
+    },
+    {
+        "id":  "978_シャリタツ(たれたすがた)_tatsugiri-droopy.png",
+        "originalId":  "978_シャリタツ(たれたすがた)",
+        "no":  "978",
+        "name":  "シャリタツ",
+        "display":  "シャリタツ(たれたすがた)",
+        "t1":  "dragon",
+        "t2":  "water",
+        "file":  "tatsugiri-droopy.png"
+    },
+    {
+        "id":  "978_シャリタツ(たれたすがた)_tatsugiri-stretchy.png",
+        "originalId":  "978_シャリタツ(たれたすがた)",
+        "no":  "978",
+        "name":  "シャリタツ",
+        "display":  "シャリタツ(たれたすがた)",
+        "t1":  "dragon",
+        "t2":  "water",
+        "file":  "tatsugiri-stretchy.png"
+    },
+    {
+        "id":  "978_シャリタツ(のびたすがた)_tatsugiri-curly.png",
+        "originalId":  "978_シャリタツ(のびたすがた)",
+        "no":  "978",
+        "name":  "シャリタツ",
+        "display":  "シャリタツ(のびたすがた)",
+        "t1":  "dragon",
+        "t2":  "water",
+        "file":  "tatsugiri-curly.png"
+    },
+    {
+        "id":  "978_シャリタツ(のびたすがた)_tatsugiri-droopy.png",
+        "originalId":  "978_シャリタツ(のびたすがた)",
+        "no":  "978",
+        "name":  "シャリタツ",
+        "display":  "シャリタツ(のびたすがた)",
+        "t1":  "dragon",
+        "t2":  "water",
+        "file":  "tatsugiri-droopy.png"
+    },
+    {
+        "id":  "978_シャリタツ(のびたすがた)_tatsugiri-stretchy.png",
+        "originalId":  "978_シャリタツ(のびたすがた)",
+        "no":  "978",
+        "name":  "シャリタツ",
+        "display":  "シャリタツ(のびたすがた)",
+        "t1":  "dragon",
+        "t2":  "water",
+        "file":  "tatsugiri-stretchy.png"
     },
     {
         "id":  "979_コノヨザル_annihilape.png",
