@@ -1,4 +1,4 @@
-﻿# Pure ASCII Safe Comprehensive Showdown Master Sync Script (Data & Assets)
+# Pure ASCII Safe Comprehensive Showdown Master Sync Script (Data & Assets)
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
 
 $rootDir = $PSScriptRoot
@@ -239,10 +239,14 @@ foreach ($m in $moveMatches) {
 Write-Host "Parsing learnsets..." -ForegroundColor Cyan
 $rawLearnsets = [System.Collections.Generic.Dictionary[string, System.Collections.Generic.List[string]]]::new()
 
-$lsSections = [regex]::Matches($learnsetsRaw, '(?m)^\s*([a-z0-9]+):\s*\{\s*learnset:\s*\{([^}]+)\}')
-foreach ($sec in $lsSections) {
-    $specKey = $sec.Groups[1].Value
-    $body = $sec.Groups[2].Value
+# Match multi-line species blocks only so single-line empty entries (e.g. `foo: {},`) cannot bleed into the next block
+$lsBlocks = [regex]::Matches($learnsetsRaw, '(?ms)^\t([a-z0-9]+):\s*\{\r?\n(.*?)\r?\n\t\},')
+foreach ($blk in $lsBlocks) {
+    $specKey = $blk.Groups[1].Value
+    $entryBody = $blk.Groups[2].Value
+    $lsMatch = [regex]::Match($entryBody, '(?s)learnset:\s*\{([^}]+)\}')
+    if (-not $lsMatch.Success) { continue }
+    $body = $lsMatch.Groups[1].Value
     
     $mEntries = [regex]::Matches($body, '([a-z0-9]+):\s*\[(.*?)\]')
     $maxGen = 0
@@ -272,10 +276,13 @@ foreach ($sec in $lsSections) {
 }
 
 if ($champLsRaw) {
-    $champSections = [regex]::Matches($champLsRaw, '(?m)^\s*([a-z0-9]+):\s*\{\s*learnset:\s*\{([^}]+)\}')
-    foreach ($sec in $champSections) {
-        $specKey = $sec.Groups[1].Value
-        $body = $sec.Groups[2].Value
+    $champBlocks = [regex]::Matches($champLsRaw, '(?ms)^\t([a-z0-9]+):\s*\{\r?\n(.*?)\r?\n\t\},')
+    foreach ($blk in $champBlocks) {
+        $specKey = $blk.Groups[1].Value
+        $entryBody = $blk.Groups[2].Value
+        $lsMatch = [regex]::Match($entryBody, '(?s)learnset:\s*\{([^}]+)\}')
+        if (-not $lsMatch.Success) { continue }
+        $body = $lsMatch.Groups[1].Value
         
         $mList = [System.Collections.Generic.List[string]]::new()
         $mEntries = [regex]::Matches($body, '([a-z0-9]+):\s*\[(.*?)\]')
@@ -396,6 +403,24 @@ foreach ($pb in $pokeDetailedBlocks) {
     
     $baseFormeMatch = [regex]::Match($body, 'baseForme:\s*"([^"]+)"')
     $sBaseForme = if ($baseFormeMatch.Success) { $baseFormeMatch.Groups[1].Value } else { "" }
+
+    $changesFromMatch = [regex]::Match($body, 'changesFrom:\s*"([^"]+)"')
+    $changesFromKey = if ($changesFromMatch.Success) { ($changesFromMatch.Groups[1].Value.ToLower() -replace '[^a-z0-9]', '') } else { "" }
+
+    $battleOnlyKeys = [System.Collections.Generic.List[string]]::new()
+    $battleOnlySingle = [regex]::Match($body, 'battleOnly:\s*"([^"]+)"')
+    if ($battleOnlySingle.Success) {
+        $boKey = ($battleOnlySingle.Groups[1].Value.ToLower() -replace '[^a-z0-9]', '')
+        if ($boKey) { $battleOnlyKeys.Add($boKey) }
+    } else {
+        $battleOnlyArr = [regex]::Match($body, 'battleOnly:\s*\[([^\]]+)\]')
+        if ($battleOnlyArr.Success) {
+            foreach ($boItem in [regex]::Matches($battleOnlyArr.Groups[1].Value, '"([^"]+)"')) {
+                $boKey = ($boItem.Groups[1].Value.ToLower() -replace '[^a-z0-9]', '')
+                if ($boKey -and -not $battleOnlyKeys.Contains($boKey)) { $battleOnlyKeys.Add($boKey) }
+            }
+        }
+    }
     
     $typesMatch = [regex]::Match($body, 'types:\s*\[(.*?)\]')
     $sTypes = [System.Collections.Generic.List[string]]::new()
@@ -526,12 +551,27 @@ foreach ($pb in $pokeDetailedBlocks) {
     
     $finalPokemonList.Add($pObj)
     
-    # 8. Learnsets mapping
+    # 8. Learnsets mapping (self -> changesFrom -> battleOnly -> baseSpecies)
     $movesFound = $null
     if ($rawLearnsets.ContainsKey($sId) -and $rawLearnsets[$sId].Count -gt 0) {
         $movesFound = $rawLearnsets[$sId]
-    } elseif ($sBase -and $rawLearnsets.ContainsKey($sBase.ToLower()) -and $rawLearnsets[$sBase.ToLower()].Count -gt 0) {
-        $movesFound = $rawLearnsets[$sBase.ToLower()]
+    } elseif ($changesFromKey -and $rawLearnsets.ContainsKey($changesFromKey) -and $rawLearnsets[$changesFromKey].Count -gt 0) {
+        $movesFound = $rawLearnsets[$changesFromKey]
+    } elseif ($battleOnlyKeys.Count -gt 0) {
+        $mergedMoves = [System.Collections.Generic.List[string]]::new()
+        foreach ($boKey in $battleOnlyKeys) {
+            if ($rawLearnsets.ContainsKey($boKey) -and $rawLearnsets[$boKey].Count -gt 0) {
+                foreach ($mv in $rawLearnsets[$boKey]) {
+                    if (-not $mergedMoves.Contains($mv)) { $mergedMoves.Add($mv) }
+                }
+            }
+        }
+        if ($mergedMoves.Count -gt 0) {
+            $movesFound = $mergedMoves
+        }
+    }
+    if (-not $movesFound -and $baseSpecKey -and $rawLearnsets.ContainsKey($baseSpecKey) -and $rawLearnsets[$baseSpecKey].Count -gt 0) {
+        $movesFound = $rawLearnsets[$baseSpecKey]
     }
     
     if ($movesFound) {
