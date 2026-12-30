@@ -1,12 +1,13 @@
 name: Sync Drive Videos to YouTube
 
 on:
-  # 毎日 JST 4:07 に自動実行 (UTC 19:07)。
-  # 正時ちょうどは GitHub Actions の schedule が混み合って遅延しやすいため7分ずらす。
-  # schedule は数分〜十数分遅れることがあるが、深夜バッチ用途では問題にならない。
-  # ※ 旧来の cron-job.org からの 22:00 起動は停止すること (二重実行防止)。
+  # 主系統: cron-job.org から毎日 JST 4:00 に workflow_dispatch で起動する。
+  # 副系統: GitHub Actions の schedule で毎日 JST 4:37 (UTC 19:37) にも起動する。
+  # schedule は高負荷時に遅延したり、キューが破棄されたりすることがあるため
+  # 単独では使わず、外部cronが失敗した日の保険として置く。
+  # 両方走っても concurrency で直列化され、pending が無ければすぐ終了する。
   schedule:
-    - cron: '7 19 * * *'
+    - cron: '37 19 * * *'
   workflow_dispatch:
     inputs:
       max_uploads:
