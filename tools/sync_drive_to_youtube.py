@@ -7,7 +7,8 @@ Google Drive から YouTube (限定公開) への自動動画転送スクリプ�
    - 旧式: users/{uid}/data/main の records 配列 (未移行ユーザー向けにフォールバック)
 
 1. Firestoreから全ユーザーの sync_status == "pending" の対戦ログレコードを検索
-2. created_at (または date) が古い順にソートし、最大5件を取得
+2. created_at (または date) が古い順にソートし、成功件数が上限
+   (既定100件、環境変数 MAX_DAILY_UPLOADS で変更可能) に達するまで転送
 3. Google Driveから一時ダウンロード
 4. YouTube Data API v3 で限定公開 (unlisted) アップロード
 5. Firestoreレコード更新 (video_url -> https://youtu.be/{VIDEO_ID}, sync_status -> "uploaded")
@@ -35,7 +36,14 @@ import firebase_admin
 from firebase_admin import credentials, firestore
 
 # 定数設定
-MAX_DAILY_UPLOADS = 5  # 1日あたりの最大転送件数 (YouTube Quota 10,000 units 安全枠: 1600 units * 5 = 8000 units)
+# 1回あたりの最大転送件数。2026-06-01 以降、videos.insert は
+# 専用クォータ枠 (既定 100 回/日、1 回 = 1) で数えられるため、
+# 旧来の「1600 units/本 × 6 本 = 9600 units」という上限は当てはまらない。
+# 残る上限はチャンネル自体の1日アップロード上限で、到達した場合は
+# uploadLimitExceeded を受けて安全に中断し、残りは pending のまま次回に回る。
+DEFAULT_MAX_DAILY_UPLOADS = 100
+MAX_UPLOADS_LIMIT = 100  # videos.insert 専用枠の既定上限 (回/日)
+MAX_CONSECUTIVE_FAILURES = 5  # 連続失敗が続く場合は障害とみなして中断する
 SCOPES = [
     'https://www.googleapis.com/auth/youtube.upload',
     'https://www.googleapis.com/auth/youtube',
@@ -45,6 +53,26 @@ PENDING_STATUSES = ('pending', 'drive_pending')
 BATCH_CLIENT_ID = 'youtube-sync-batch'  # mainドキュメントの updatedBy に記録 (他端末の競合バナー表示用)
 QUOTA_REASONS = ('quotaExceeded', 'uploadLimitExceeded', 'dailyLimitExceeded',
                  'rateLimitExceeded', 'userRateLimitExceeded')
+
+
+def get_max_daily_uploads():
+    """環境変数 MAX_DAILY_UPLOADS から転送上限を読む。
+
+    未設定・不正値の場合は既定の100件にフォールバックし、
+    1〜100 (videos.insert 専用枠の既定上限) の範囲に収める。
+    """
+    raw = os.environ.get('MAX_DAILY_UPLOADS', '').strip()
+    if not raw:
+        return DEFAULT_MAX_DAILY_UPLOADS
+    try:
+        value = int(raw)
+    except ValueError:
+        print(f"⚠️ MAX_DAILY_UPLOADS={raw!r} は数値ではないため、既定の {DEFAULT_MAX_DAILY_UPLOADS} 件で実行します。")
+        return DEFAULT_MAX_DAILY_UPLOADS
+    clamped = max(1, min(value, MAX_UPLOADS_LIMIT))
+    if clamped != value:
+        print(f"⚠️ MAX_DAILY_UPLOADS={value} を {clamped} 件に制限します。")
+    return clamped
 
 
 def now_ms():
@@ -416,22 +444,32 @@ def main():
         print("✨ 転送対象の動画はありませんでした。処理を終了します。")
         return
 
-    # 今回処理する対象（最大5件）
-    targets = pending_items[:MAX_DAILY_UPLOADS]
-    print(f"🎯 本日転送対象: {len(targets)} 件 (上限: {MAX_DAILY_UPLOADS} 件/日)")
+    # 古い順に、成功件数が上限（既定100件、MAX_DAILY_UPLOADS で変更可能）に
+    # 達するまで転送する。失敗したレコードで枠を消費しないため、
+    # 壊れた古いレコードがあっても後続の転送で上限まで埋められる。
+    max_daily_uploads = get_max_daily_uploads()
+    print(f"🎯 転送目標: 最大 {max_daily_uploads} 件成功まで (待機中 {len(pending_items)} 件、古い順)")
     print()
 
     success_count = 0
     failure_count = 0
+    attempted_count = 0
+    consecutive_failures = 0
     fatal = False
 
-    for i, item in enumerate(targets, 1):
+    for item in pending_items:
+        if success_count >= max_daily_uploads:
+            break
+        if consecutive_failures >= MAX_CONSECUTIVE_FAILURES:
+            print(f"🛑 {MAX_CONSECUTIVE_FAILURES} 件連続で失敗したため、障害とみなして中断します。残りは次回実行します。")
+            break
+        attempted_count += 1
         uid = item['uid']
         rec = item['record']
         record_id = item['record_id']
         drive_file_id = rec.get('drive_file_id')
 
-        print(f"[{i}/{len(targets)}] レコード処理中 (ID: {record_id}, User: {uid})")
+        print(f"[試行 {attempted_count} 件目 / 成功 {success_count}/{max_daily_uploads}] レコード処理中 (ID: {record_id}, User: {uid})")
 
         temp_video_path = None
         stage = 'drive'  # どの段階で失敗したか (drive / youtube / firestore)
@@ -467,6 +505,7 @@ def main():
             delete_drive_file(drive_service, drive_file_id)
 
             success_count += 1
+            consecutive_failures = 0
             print(f"  ✨ 転送パイプライン完了: https://youtu.be/{youtube_video_id}")
             print()
 
@@ -480,6 +519,7 @@ def main():
             print(f"❌ Google API エラー [{stage}] status={status} reasons={reasons}")
             print(f"   {content[:1000]}")
             failure_count += 1
+            consecutive_failures += 1
             if status == 429 or any(r in QUOTA_REASONS for r in reasons):
                 print("🛑 API のクォータ上限に達しました。バッチを安全に中断し、残りは次回実行します。")
                 break
@@ -498,11 +538,13 @@ def main():
         except FileNotFoundError as e:
             print(f"❌ {e}")
             failure_count += 1
+            consecutive_failures += 1
             mark_error(db, item, str(e))
         except Exception as e:
             print(f"❌ 予期せぬエラー [{stage}]: {e}")
             traceback.print_exc()
             failure_count += 1
+            consecutive_failures += 1
             print("⚠️ この動画の転送をスキップして次へ進みます (pending のまま次回再試行)。")
         finally:
             # 一時ファイル削除
@@ -513,7 +555,7 @@ def main():
                     pass
 
     print("=" * 60)
-    print(f"🏁 バッチ処理完了: 成功 {success_count} / 失敗 {failure_count} / 対象 {len(targets)} 件")
+    print(f"🏁 バッチ処理完了: 成功 {success_count} / 失敗 {failure_count} / 試行 {attempted_count} 件 (開始時の待機 {len(pending_items)} 件)")
     print("=" * 60)
 
     # 全件失敗・認証エラー時はジョブを失敗扱いにして GitHub Actions 上で気付けるようにする
