@@ -1,13 +1,30 @@
 name: Sync Drive Videos to YouTube
 
 on:
-  # cron-job.org から毎日 JST 22:00 に workflow_dispatch で自動起動
-  # GitHub Actions 自身の schedule は使用しない（遅延が発生するため）
+  # 毎日 JST 4:07 に自動実行 (UTC 19:07)。
+  # 正時ちょうどは GitHub Actions の schedule が混み合って遅延しやすいため7分ずらす。
+  # schedule は数分〜十数分遅れることがあるが、深夜バッチ用途では問題にならない。
+  # ※ 旧来の cron-job.org からの 22:00 起動は停止すること (二重実行防止)。
+  schedule:
+    - cron: '7 19 * * *'
   workflow_dispatch:
+    inputs:
+      max_uploads:
+        description: '今回転送する最大成功件数（既定100＝API専用枠の上限。少なくしたい場合だけ下げる）'
+        required: false
+        default: '100'
+        type: string
+
+# 手動実行と定時実行が重なっても、同じ pending を二重に転送しない
+concurrency:
+  group: youtube-sync
+  cancel-in-progress: false
 
 jobs:
   sync:
     runs-on: ubuntu-latest
+    # 滞留分を100件送ると1〜3時間かかる場合があるため、ジョブ上限(6時間)近くまで許容する
+    timeout-minutes: 350
 
     steps:
       - name: Checkout Repository
@@ -30,5 +47,7 @@ jobs:
           GCP_CLIENT_SECRET: ${{ secrets.GCP_CLIENT_SECRET }}
           GCP_REFRESH_TOKEN: ${{ secrets.GCP_REFRESH_TOKEN }}
           FIREBASE_SERVICE_ACCOUNT_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}
+          # schedule 実行時は inputs が空になり、スクリプト側の既定値(100件)が使われる
+          MAX_DAILY_UPLOADS: ${{ inputs.max_uploads }}
         run: |
           python tools/sync_drive_to_youtube.py
