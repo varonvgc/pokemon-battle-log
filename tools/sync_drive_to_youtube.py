@@ -456,6 +456,7 @@ def main():
     attempted_count = 0
     consecutive_failures = 0
     fatal = False
+    quota_stopped = False  # クォータ/アップロード上限到達は正常終了として扱う
 
     for item in pending_items:
         if success_count >= max_daily_uploads:
@@ -522,6 +523,7 @@ def main():
             consecutive_failures += 1
             if status == 429 or any(r in QUOTA_REASONS for r in reasons):
                 print("🛑 API のクォータ上限に達しました。バッチを安全に中断し、残りは次回実行します。")
+                quota_stopped = True
                 break
             if status == 401:
                 print("🛑 認証エラーのため中断します。GCP_REFRESH_TOKEN 等を確認してください。")
@@ -558,8 +560,10 @@ def main():
     print(f"🏁 バッチ処理完了: 成功 {success_count} / 失敗 {failure_count} / 試行 {attempted_count} 件 (開始時の待機 {len(pending_items)} 件)")
     print("=" * 60)
 
-    # 全件失敗・認証エラー時はジョブを失敗扱いにして GitHub Actions 上で気付けるようにする
-    if fatal or (success_count == 0 and failure_count > 0):
+    # 全件失敗・認証エラー時はジョブを失敗扱いにして GitHub Actions 上で気付けるようにする。
+    # ただしクォータ/アップロード上限到達は想定内の停止なので失敗扱いにしない
+    # (外部cronとscheduleの二重起動で上限に当たった回が赤くならないように)。
+    if fatal or (success_count == 0 and failure_count > 0 and not quota_stopped):
         sys.exit(1)
 
 if __name__ == '__main__':
