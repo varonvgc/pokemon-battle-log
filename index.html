@@ -733,6 +733,59 @@
       </div>
     </div>
 
+    <!-- メール通知カード（即時分析） -->
+    <div class="card mb-4" id="dm-notify-card">
+      <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <span style="display:flex;align-items:center;gap:6px">📧 メール通知（即時分析）</span>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px;font-weight:bold;">
+          <input type="checkbox" id="dm-notify-enabled" style="width:16px;height:16px;">
+          通知を有効にする
+        </label>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+        <div>
+          <label style="font-size:12px;color:var(--text-muted);margin-bottom:4px;display:block">送信先アドレス（表示・確認用）</label>
+          <input type="email" id="dm-notify-to" placeholder="varonvgc@gmail.com" style="width:100%" autocomplete="off">
+        </div>
+        <div>
+          <label style="font-size:12px;color:var(--text-muted);margin-bottom:4px;display:block">対象</label>
+          <select id="dm-notify-target" style="width:100%">
+            <option value="all">全試合</option>
+            <option value="loss">負けのみ</option>
+            <option value="win">勝ちのみ</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:12px;color:var(--text-muted);margin-bottom:4px;display:block">アップロード完了から分析開始までの待ち（分）</label>
+          <input type="number" id="dm-notify-delay" min="0" max="30" step="1" value="5" style="width:100%">
+        </div>
+        <div>
+          <label style="font-size:12px;color:var(--text-muted);margin-bottom:4px;display:block">最終送信</label>
+          <div id="dm-notify-last" style="font-size:12px;color:var(--text-muted);padding:8px 0">未送信</div>
+        </div>
+      </div>
+      <div style="margin-bottom:12px">
+        <label style="font-size:12px;color:var(--text-muted);margin-bottom:4px;display:block">Apps ScriptエンドポイントURL（この端末のみ保存）</label>
+        <input type="url" id="dm-notify-endpoint" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%" autocomplete="off">
+      </div>
+      <div style="margin-bottom:12px">
+        <label style="font-size:12px;color:var(--text-muted);margin-bottom:4px;display:block">合言葉（16文字以上、この端末のみ保存。共有合言葉とは別物）</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="password" id="dm-notify-secret" style="flex:1" autocomplete="off">
+          <button type="button" class="btn btn-ghost" onclick="generateNotifySecret()" style="white-space:nowrap">🎲 生成</button>
+          <button type="button" class="btn btn-ghost" onclick="copyNotifySecret()" style="white-space:nowrap">📋 コピー</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary" onclick="saveNotifySettings()" style="white-space:nowrap">💾 設定を保存</button>
+        <button type="button" class="btn btn-ghost" onclick="sendNotifyTest()" style="white-space:nowrap">✉️ テスト送信</button>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:12px;line-height:1.6">
+        ※ Driveアップロード完了時に通知メールを送り、分析の合図を更新します。記録直後（ローカル保持中）は送りません。<br>
+        ※ 実際の送信先はApps Script側の設定が正です。上の送信先は確認用表示です。エンドポイントURLと合言葉はこの端末にのみ保存されます。
+      </div>
+    </div>
+
     <!-- 非管理者向けメッセージ（管理者ログイン時は非表示） -->
     <div id="dm-no-permission" class="card mb-4"
       style="display:none;border-color:var(--border);text-align:center;padding:32px 20px">
