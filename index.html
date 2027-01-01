@@ -765,11 +765,11 @@
         </div>
       </div>
       <div style="margin-bottom:12px">
-        <label style="font-size:12px;color:var(--text-muted);margin-bottom:4px;display:block">Apps ScriptエンドポイントURL（この端末のみ保存）</label>
+        <label style="font-size:12px;color:var(--text-muted);margin-bottom:4px;display:block">Apps ScriptエンドポイントURL（端末間で同期）</label>
         <input type="url" id="dm-notify-endpoint" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%" autocomplete="off">
       </div>
       <div style="margin-bottom:12px">
-        <label style="font-size:12px;color:var(--text-muted);margin-bottom:4px;display:block">合言葉（16文字以上、この端末のみ保存。共有合言葉とは別物）</label>
+        <label style="font-size:12px;color:var(--text-muted);margin-bottom:4px;display:block">合言葉（16文字以上、端末間で同期。共有合言葉とは別物）</label>
         <div style="display:flex;gap:8px;align-items:center">
           <input type="password" id="dm-notify-secret" style="flex:1" autocomplete="off">
           <button type="button" class="btn btn-ghost" onclick="generateNotifySecret()" style="white-space:nowrap">🎲 生成</button>
@@ -782,7 +782,7 @@
       </div>
       <div style="font-size:11px;color:var(--text-muted);margin-top:12px;line-height:1.6">
         ※ Driveアップロード完了時に通知メールを送り、分析の合図を更新します。記録直後（ローカル保持中）は送りません。<br>
-        ※ 実際の送信先はApps Script側の設定が正です。上の送信先は確認用表示です。エンドポイントURLと合言葉はこの端末にのみ保存されます。
+        ※ 実際の送信先はApps Script側の設定が正です。上の送信先は確認用表示です。設定（エンドポイントURLと合言葉を含む）はログイン中のアカウントで端末間同期されます。
       </div>
     </div>
 
