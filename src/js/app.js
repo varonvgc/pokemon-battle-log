@@ -550,7 +550,7 @@
 
     // ===== メール通知（即時分析） =====
     // Driveアップロード完了時にApps Script経由でメール送信＋信号doc更新。
-    // エンドポイントURLと合言葉はlocalStorageのみ。非秘密設定はFirestore data/main。
+    // 設定は全てFirestore data/mainに保存して端末間同期し、localStorageにも反映する。
     function getNotifySettings() {
       let delay = parseInt(localStorage.getItem('pkm_notify_delay_min') || '5', 10);
       if (!Number.isFinite(delay)) delay = 5;
@@ -609,6 +609,8 @@
             notifyTo: to,
             notifyTarget: target,
             notifyDelayMin: delay,
+            notifyEndpoint: endpoint,
+            notifySecret: secret,
             updatedAt: window._firestoreOps.serverTimestamp(),
             updatedBy: CLIENT_ID
           }, { merge: true });
@@ -1156,7 +1158,7 @@
           }
           updateDriveSettingsUI();
 
-          // メール通知設定の同期（非秘密のみ。URLと合言葉はlocalStorageのみ）
+          // メール通知設定の同期（URLと合言葉を含む全設定）
           if (data.notifyEnabled !== undefined) {
             localStorage.setItem('pkm_notify_enabled', String(!!data.notifyEnabled));
           }
@@ -1168,6 +1170,12 @@
           }
           if (data.notifyDelayMin !== undefined) {
             localStorage.setItem('pkm_notify_delay_min', String(data.notifyDelayMin));
+          }
+          if (data.notifyEndpoint !== undefined) {
+            localStorage.setItem('pkm_notify_endpoint', data.notifyEndpoint || '');
+          }
+          if (data.notifySecret !== undefined) {
+            localStorage.setItem('pkm_notify_secret', data.notifySecret || '');
           }
           updateNotifySettingsUI();
 
