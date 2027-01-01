@@ -547,6 +547,270 @@
       }
     }
 
+
+    // ===== メール通知（即時分析） =====
+    // Driveアップロード完了時にApps Script経由でメール送信＋信号doc更新。
+    // エンドポイントURLと合言葉はlocalStorageのみ。非秘密設定はFirestore data/main。
+    function getNotifySettings() {
+      let delay = parseInt(localStorage.getItem('pkm_notify_delay_min') || '5', 10);
+      if (!Number.isFinite(delay)) delay = 5;
+      delay = Math.min(30, Math.max(0, delay));
+      return {
+        enabled: localStorage.getItem('pkm_notify_enabled') === 'true',
+        to: localStorage.getItem('pkm_notify_to') || 'varonvgc@gmail.com',
+        target: localStorage.getItem('pkm_notify_target') || 'all',
+        delayMin: delay,
+        endpoint: localStorage.getItem('pkm_notify_endpoint') || '',
+        secret: localStorage.getItem('pkm_notify_secret') || ''
+      };
+    }
+
+    function updateNotifySettingsUI() {
+      const s = getNotifySettings();
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      const en = document.getElementById('dm-notify-enabled');
+      if (en) en.checked = s.enabled;
+      set('dm-notify-to', s.to);
+      set('dm-notify-target', s.target);
+      set('dm-notify-delay', s.delayMin);
+      set('dm-notify-endpoint', s.endpoint);
+      set('dm-notify-secret', s.secret);
+      const last = document.getElementById('dm-notify-last');
+      if (last) last.textContent = localStorage.getItem('pkm_notify_last') || '未送信';
+    }
+    window.updateNotifySettingsUI = updateNotifySettingsUI;
+
+    async function saveNotifySettings() {
+      const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+      const enabled = !!(document.getElementById('dm-notify-enabled') || {}).checked;
+      const to = val('dm-notify-to') || 'varonvgc@gmail.com';
+      const target = val('dm-notify-target') || 'all';
+      let delay = parseInt(val('dm-notify-delay') || '5', 10);
+      if (!Number.isFinite(delay)) delay = 5;
+      delay = Math.min(30, Math.max(0, delay));
+      const endpoint = val('dm-notify-endpoint');
+      const secret = val('dm-notify-secret');
+      if (enabled && (!endpoint || secret.length < 16)) {
+        alert('通知を有効にするには、エンドポイントURLと16文字以上の合言葉が必要です。');
+        return;
+      }
+      localStorage.setItem('pkm_notify_enabled', String(enabled));
+      localStorage.setItem('pkm_notify_to', to);
+      localStorage.setItem('pkm_notify_target', target);
+      localStorage.setItem('pkm_notify_delay_min', String(delay));
+      localStorage.setItem('pkm_notify_endpoint', endpoint);
+      localStorage.setItem('pkm_notify_secret', secret);
+      if (currentUser && _fbReady) {
+        const { doc, setDoc } = window._firestoreOps;
+        const db = window._db;
+        try {
+          await setDoc(doc(db, 'users', currentUser.uid, 'data', 'main'), {
+            notifyEnabled: enabled,
+            notifyTo: to,
+            notifyTarget: target,
+            notifyDelayMin: delay,
+            updatedAt: window._firestoreOps.serverTimestamp(),
+            updatedBy: CLIENT_ID
+          }, { merge: true });
+        } catch (e) {
+          console.error('Failed to save notify settings to Firestore:', e);
+        }
+      }
+      showRecordToast('✅ メール通知設定を保存しました！');
+      updateNotifySettingsUI();
+      flushNotifyRetryQueue();
+    }
+    window.saveNotifySettings = saveNotifySettings;
+
+    function generateNotifySecret() {
+      const bytes = new Uint8Array(24);
+      crypto.getRandomValues(bytes);
+      const secret = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+      const el = document.getElementById('dm-notify-secret');
+      if (el) el.value = secret;
+      showRecordToast('🎲 合言葉を生成しました。保存して、Apps Script側にも同じ値を設定してください。');
+    }
+    window.generateNotifySecret = generateNotifySecret;
+
+    async function copyNotifySecret() {
+      const el = document.getElementById('dm-notify-secret');
+      if (!el || !el.value) { alert('合言葉が入力されていません。'); return; }
+      try {
+        await navigator.clipboard.writeText(el.value);
+        showRecordToast('📋 合言葉をコピーしました');
+      } catch (e) {
+        el.type = 'text';
+        el.select();
+        document.execCommand('copy');
+        el.type = 'password';
+        showRecordToast('📋 合言葉をコピーしました');
+      }
+    }
+    window.copyNotifySecret = copyNotifySecret;
+
+    async function _notifyHmacHex(secret, msg) {
+      const enc = new TextEncoder();
+      const key = await crypto.subtle.importKey('raw', enc.encode(secret),
+        { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+      const sig = await crypto.subtle.sign('HMAC', key, enc.encode(msg));
+      return Array.from(new Uint8Array(sig), b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function _notifyResult(rec) {
+      if (rec.result === 'win') return 'win';
+      if (rec.result === 'lose') return 'loss';
+      return 'draw';
+    }
+
+    function _notifyTargetOk(settings, rec) {
+      if (settings.target === 'all') return true;
+      const r = _notifyResult(rec);
+      if (settings.target === 'loss') return r === 'loss';
+      if (settings.target === 'win') return r === 'win';
+      return true;
+    }
+
+    function _buildNotifyPayload(rec, event) {
+      const party = (parties || []).find(p => String(p.id) === String(rec.partyId));
+      const members = party && Array.isArray(party.pokemon)
+        ? party.pokemon.map(pk => typeof pk === 'string' ? pk : (pk && pk.name || '')).filter(Boolean)
+        : [];
+      const recordedAt = rec.date ? new Date(rec.date).toISOString() : new Date(Number(rec.id) || Date.now()).toISOString();
+      return {
+        version: 1,
+        event,
+        recordId: String(rec.id),
+        recordedAt,
+        result: _notifyResult(rec),
+        opponent: rec.oppTrainer || '',
+        format: rec.matchType || rec.format || '',
+        regulation: rec.regulation || '',
+        season: rec.season || '',
+        myTeam: { name: party ? (party.name || '') : '', members },
+        mySelection: Array.isArray(rec.mySelection) ? rec.mySelection.filter(Boolean) : [],
+        opponentTeam: Array.isArray(rec.oppParty) ? rec.oppParty.filter(Boolean) : [],
+        opponentSelection: Array.isArray(rec.oppSelection) ? rec.oppSelection.filter(Boolean) : [],
+        video: {
+          type: rec.drive_file_id ? 'drive' : 'none',
+          url: rec.video_url || '',
+          fileId: rec.drive_file_id || '',
+          uploadStatus: rec.drive_file_id ? 'done' : 'none'
+        },
+        showdownReplayUrl: rec.showdownUrl || (Array.isArray(rec.showdownUrls) ? (rec.showdownUrls.find(Boolean) || '') : '')
+      };
+    }
+
+    async function _updateAnalysisSignal(delayMin) {
+      if (!currentUser || !_fbReady) throw new Error('not signed in');
+      const { doc, getDoc, setDoc } = window._firestoreOps;
+      const db = window._db;
+      const ref = doc(db, 'analysisSignals', 'latest');
+      let seq = 0;
+      try {
+        const snap = await getDoc(ref);
+        if (snap.exists()) seq = Number(snap.data().seq) || 0;
+      } catch (e) {
+        // 未作成・権限不足でもcreateを試みる
+      }
+      const now = Date.now();
+      await setDoc(ref, {
+        seq: seq + 1,
+        readyAt: now + delayMin * 60 * 1000,
+        updatedAt: now
+      });
+    }
+
+    function _queueNotifyRetry(item) {
+      try {
+        const q = JSON.parse(localStorage.getItem('pkm_notify_retry_queue') || '[]');
+        q.push(item);
+        localStorage.setItem('pkm_notify_retry_queue', JSON.stringify(q.slice(-50)));
+      } catch (e) { console.warn('notify retry queue error:', e); }
+    }
+
+    async function _sendNotifyPayload(payload) {
+      const s = getNotifySettings();
+      if (!s.endpoint || !s.secret) throw new Error('endpoint/secret not set');
+      const msg = [payload.recordId || '', payload.recordedAt || '', payload.event || ''].join('|');
+      const token = await _notifyHmacHex(s.secret, msg);
+      await fetch(s.endpoint, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ payload, token })
+      });
+      // no-corsのため応答は読めない。成否の最終確認は受信側台帳とテスト送信で行う。
+      localStorage.setItem('pkm_notify_last',
+        new Date().toLocaleString('ja-JP') + ' ' + payload.event + ' 送信試行');
+      updateNotifySettingsUI();
+    }
+
+    // Driveアップロード完了時（event: video_ready）／Showdownリプレイのみ（match_recorded）に呼ぶ。
+    // 失敗しても記録・アップロード処理を止めない。
+    async function notifyAnalysis(rec, event) {
+      try {
+        const s = getNotifySettings();
+        if (!s.enabled || !rec) return;
+        if (event !== 'test' && !_notifyTargetOk(s, rec)) return;
+        const payload = _buildNotifyPayload(rec, event);
+        const results = await Promise.allSettled([
+          _sendNotifyPayload(payload),
+          _updateAnalysisSignal(s.delayMin)
+        ]);
+        const failed = results.filter(r => r.status === 'rejected');
+        if (failed.length > 0) {
+          console.warn('notifyAnalysis partial failure:', failed.map(f => String(f.reason)));
+          _queueNotifyRetry({ payload, queuedAt: Date.now() });
+        }
+      } catch (e) {
+        console.warn('notifyAnalysis error:', e);
+      }
+    }
+    window.notifyAnalysis = notifyAnalysis;
+
+    async function flushNotifyRetryQueue() {
+      const s = getNotifySettings();
+      if (!s.enabled || !s.endpoint || !s.secret) return;
+      let q = [];
+      try { q = JSON.parse(localStorage.getItem('pkm_notify_retry_queue') || '[]'); } catch (e) { q = []; }
+      if (!Array.isArray(q) || q.length === 0) return;
+      const rest = [];
+      for (const item of q) {
+        try {
+          await _sendNotifyPayload(item.payload);
+          await _updateAnalysisSignal(s.delayMin);
+        } catch (e) {
+          rest.push(item);
+        }
+      }
+      localStorage.setItem('pkm_notify_retry_queue', JSON.stringify(rest));
+    }
+    window.flushNotifyRetryQueue = flushNotifyRetryQueue;
+
+    async function sendNotifyTest() {
+      const s = getNotifySettings();
+      if (!s.endpoint || s.secret.length < 16) {
+        alert('エンドポイントURLと16文字以上の合言葉を入力して保存してください。');
+        return;
+      }
+      const payload = {
+        version: 1,
+        event: 'test',
+        recordId: 'test-' + Date.now(),
+        recordedAt: new Date().toISOString(),
+        result: ''
+      };
+      try {
+        await _sendNotifyPayload(payload);
+        await _updateAnalysisSignal(s.delayMin);
+        showRecordToast('✉️ テスト送信しました。メール受信を確認してください。');
+      } catch (e) {
+        console.error('notify test failed:', e);
+        alert('テスト送信に失敗しました: ' + e.message);
+      }
+    }
+    window.sendNotifyTest = sendNotifyTest;
+
     // Google Drive認証トークン永続化 & 要求 (GIS)
     window._googleDriveAccessToken = null;
     window._googleDriveTokenExpiresAt = 0;
@@ -892,6 +1156,21 @@
           }
           updateDriveSettingsUI();
 
+          // メール通知設定の同期（非秘密のみ。URLと合言葉はlocalStorageのみ）
+          if (data.notifyEnabled !== undefined) {
+            localStorage.setItem('pkm_notify_enabled', String(!!data.notifyEnabled));
+          }
+          if (data.notifyTo !== undefined) {
+            localStorage.setItem('pkm_notify_to', data.notifyTo || 'varonvgc@gmail.com');
+          }
+          if (data.notifyTarget !== undefined) {
+            localStorage.setItem('pkm_notify_target', data.notifyTarget || 'all');
+          }
+          if (data.notifyDelayMin !== undefined) {
+            localStorage.setItem('pkm_notify_delay_min', String(data.notifyDelayMin));
+          }
+          updateNotifySettingsUI();
+
           if (data.shareEnabled !== undefined) {
             localStorage.setItem('pkm_share_enabled', data.shareEnabled);
           }
@@ -1100,6 +1379,7 @@
         renderDmSeasons();
         renderDmTags();
         updateShowdownUserUI();
+        updateNotifySettingsUI();
         dmType = null; dmAction = null;
         ['dm-tab-pokemon', 'dm-tab-move', 'dm-tab-item', 'dm-btn-list', 'dm-btn-search'].forEach(id => { const el = document.getElementById(id); if (el) el.className = 'btn btn-ghost'; });
         document.getElementById('dm-action-area').style.display = 'none';
@@ -3517,6 +3797,12 @@
         showRecordToast('💾 対戦記録を保存しました！');
       }
 
+      // Showdownリプレイのみ（動画なし）の記録は保存時点で通知（復元不要のため）
+      if ((rec.showdownUrl || (Array.isArray(rec.showdownUrls) && rec.showdownUrls.some(Boolean))) &&
+          !rec.drive_file_id && rec.sync_status !== 'local_pending') {
+        notifyAnalysis(rec, 'match_recorded');
+      }
+
       // WiFi環境かつ認証済みなら即座にアップロードキューを起動（ローカルモード時はスキップ）
       if (getVideoStorageType() !== 'local') {
         setTimeout(() => startUploadQueue(), 300);
@@ -4332,6 +4618,7 @@
               rec.sync_status = 'drive_pending';
               if (!rec.drive_uploaded_at) rec.drive_uploaded_at = Date.now();
               await saveData();
+              notifyAnalysis(rec, 'video_ready');
               cleanupOldLocalVideos(); // 30分経過した古い動画のみ安全に消去
               renderHistory(); // 1件修復ごとに即座に画面更新
               successCount++;
@@ -4367,6 +4654,7 @@
               rec.sync_status = 'drive_pending';
               rec.drive_uploaded_at = Date.now(); // アップロード完了時刻を記録
               await saveData();
+              notifyAnalysis(rec, 'video_ready');
 
               // Drive処理中の30分間は端末からも動画を再生できるよう残し、30分超過した過去動画のみ消去
               cleanupOldLocalVideos();
@@ -8803,6 +9091,7 @@
     setTimeout(async () => {
       initDraggableUploadPill();
       cleanupOldLocalVideos(); // 30分経過した過去のローカル動画を安全にクリーンアップ
+      flushNotifyRetryQueue();
       const validToken = loadStoredDriveToken();
       updateDriveSettingsUI();
 
